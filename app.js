@@ -9,23 +9,64 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- Données ----------
+// Un exercice de programme : { key, mode, reps: [répétitions de chaque série de travail], rest, note }
+// mode 'warm' = échauffement (10 reps à 30 %, 10 à 50 %, 3 à 75 %) ; 'deb' = débrayage (1 série de 10 à faible poids).
+const PLAN_VERSION = 'ppl4-phase1';
+const WARM = [['w30', 10], ['w50', 10], ['w75', 3]];
+const PCT = { w30: 0.3, w50: 0.5, w75: 0.75 };
+const SET_LBL = { w30: '30%', w50: '50%', w75: '75%', deb: 'DÉB' };
+const WARM_REST = 60; // repos après une série d'échauffement ou de débrayage (s)
+const MODES = [['', 'Directement les séries'], ['warm', 'Échauffement 30 / 50 / 75 %'], ['deb', 'Débrayage (10 reps léger)']];
+const isWork = st => !st.t;
+const planOf = it => [
+  ...(it.mode === 'warm' ? WARM.map(([t, r]) => ({ t, r })) : []),
+  ...(it.mode === 'deb' ? [{ t: 'deb', r: 10 }] : []),
+  ...it.reps.map(r => ({ r })),
+];
+const repsTxt = it => {
+  const r = it.reps, s = r.every(x => x === r[0]) ? `${r.length}×${r[0]}` : r.join('/');
+  return (it.mode === 'warm' ? 'Éch. + ' : it.mode === 'deb' ? 'Déb. + ' : '') + s;
+};
+const normItem = it => Array.isArray(it.reps) ? Object.assign({ mode: '', note: '' }, it)
+  : { key: it.key, mode: '', reps: Array(it.sets || 3).fill(it.reps || 10), rest: it.rest ?? 90, note: '' };
+
+function enzoPrograms() {
+  const B = 90, G = 120, V = 240; // couleur de la fiche : bleu 1 min 30, vert 2 min, violet 4 min
+  const I = (key, mode, reps, rest, note = '') => ({ key, mode, reps, rest, note });
+  const ABS = () => [
+    I('Crunches', '', [15], 0, 'Circuit abdos : enchaîner les 4 exercices'),
+    I('eb_essuie_glace', '', [15], 0), I('eb_montee_bassin', '', [15], 0), I('eb_crunch_lateral', '', [15], 0),
+  ];
+  const P = (name, cardio, items) => ({ id: uid(), name, cardio, items });
+  return [
+    P('PUSH 1', true, [I('eb_dc_decline', 'warm', [20, 15, 10], G), I('eb_incline_cp', 'deb', [15, 15], B), I('eb_ecartes_poulie', 'deb', [15, 15, 15], B),
+      I('Side_Lateral_Raise', 'deb', [15, 15, 15, 15], B, 'Haltères, debout'), I('eb_ext_verticale', '', [12, 12, 12], B), I('eb_ext_horizontale', 'deb', [15, 15, 15], B)]),
+    P('PULL 1', true, [I('eb_sdt_pronation', 'warm', [20, 15, 10], G), I('eb_tirage_pronation', 'deb', [15, 15, 15], B), I('eb_rowing_uni', 'deb', [12, 12], B),
+      I('eb_peckdeck_inv', 'deb', [12, 12, 12], B), I('eb_curl_ez', 'deb', [12, 12, 12], B), I('eb_curl_concentre', 'deb', [12, 12, 12], B), ...ABS()]),
+    P('LEGS 1', false, [I('Leg_Extensions', 'warm', [20, 15, 10], G), I('Thigh_Adductor', 'deb', [15, 15, 15], B), I('Hack_Squat', 'warm', [20, 15, 10], V),
+      I('Seated_Leg_Curl', 'deb', [15, 15, 15], B), I('Seated_Calf_Raise', '', [12, 12, 12, 12], B, 'Les 4 séries au même poids')]),
+    P('PUSH 2', true, [I('eb_incline_cp', 'warm', [20, 15, 10], G), I('eb_cp_convergent', 'deb', [15, 15, 15], B), I('eb_dev_nuque', 'warm', [15, 15], B),
+      I('eb_ext_horizontale', 'deb', [12, 12, 12], B), I('eb_ext_verticale', 'deb', [15, 15, 15], B)]),
+    P('PULL 2', true, [I('eb_tirage_pronation', 'warm', [20, 15, 10], G), I('eb_tirage_triangle', 'deb', [15, 15, 15], B),
+      I('eb_rowing_uni', 'deb', [12, 12], B, 'Ou rowing bûcheron avec les sangles'), I('eb_peckdeck_inv', 'deb', [12, 12, 12], B), I('eb_curl_ez', 'deb', [12, 12, 12], B),
+      I('eb_curl_concentre', 'deb', [12, 12, 12], B, '12 reps sur un bras, puis l\'autre'), ...ABS()]),
+    P('LEGS 2', false, [I('Seated_Leg_Curl', 'deb', [20, 15, 10], V), I('Leg_Extensions', 'warm', [15, 15, 15], B), I('Thigh_Adductor', 'warm', [15, 15, 15], B),
+      I('eb_presse_inclinee', 'deb', [15, 15], B), I('Seated_Calf_Raise', '', [12, 12, 12, 12], B, 'Les 4 séries au même poids')]),
+  ];
+}
 function seed() {
-  const P = (name, items) => ({ id: uid(), name, items: items.map(([key, sets, reps]) => ({ key, sets, reps, rest: CATALOG.find(c => c.key === key).rest })) });
-  return {
-    custom: [],
-    programs: [
-      P('PUSH', [['Barbell_Bench_Press_-_Medium_Grip', 4, 8], ['Incline_Dumbbell_Press', 3, 10], ['Standing_Military_Press', 3, 8], ['Side_Lateral_Raise', 3, 15], ['Triceps_Pushdown', 3, 12]]),
-      P('PULL', [['Pullups', 4, 8], ['Bent_Over_Barbell_Row', 4, 8], ['Seated_Cable_Rows', 3, 12], ['Face_Pull', 3, 15], ['Barbell_Curl', 3, 10]]),
-      P('JAMBES', [['Barbell_Squat', 4, 6], ['Romanian_Deadlift', 3, 10], ['Leg_Press', 3, 12], ['Lying_Leg_Curls', 3, 12], ['Standing_Calf_Raises', 4, 15]]),
-    ],
-    sessions: [],
-    active: null,
-    timer: null,
-    keepAwake: true,
-  };
+  return { custom: [], programs: enzoPrograms(), sessions: [], active: null, timer: null, cardio: null, keepAwake: true, planVersion: PLAN_VERSION };
+}
+// Remet d'aplomb des données enregistrées (ou une sauvegarde) et ajoute le programme d'Enzo s'il n'y est pas encore.
+function hydrate(d) {
+  const hadPlan = d.planVersion === PLAN_VERSION;
+  const s = Object.assign(seed(), d, { planVersion: PLAN_VERSION });
+  s.programs.forEach(p => { p.items = p.items.map(normItem); });
+  if (!hadPlan) s.programs = enzoPrograms().concat(s.programs.filter(p => !['PUSH', 'PULL', 'JAMBES'].includes(p.name)));
+  return s;
 }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && d.programs) return Object.assign(seed(), d); } catch (e) {}
+  try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && d.programs) return hydrate(d); } catch (e) {}
   return seed();
 }
 let S = load();
@@ -43,8 +84,20 @@ const dur = ms => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.f
 const tonnes = v => v >= 1000 ? (v / 1000).toFixed(1).replace('.', ',') + ' t' : Math.round(v) + ' kg';
 const fdate = (t, o) => new Date(t).toLocaleDateString('fr-FR', o);
 const doneSets = se => se.sets.filter(s => s.done);
-const sessVolume = s => s.exercises.reduce((a, e) => a + doneSets(e).reduce((b, x) => b + x.w * x.r, 0), 0);
-const sessSets = s => s.exercises.reduce((a, e) => a + doneSets(e).length, 0);
+const workSets = se => se.sets.filter(s => s.done && isWork(s)); // sans échauffement ni débrayage
+const sessVolume = s => s.exercises.reduce((a, e) => a + workSets(e).reduce((b, x) => b + x.w * x.r, 0), 0);
+const sessSets = s => s.exercises.reduce((a, e) => a + workSets(e).length, 0);
+const allDone = s => s.exercises.reduce((a, e) => a + doneSets(e).length, 0);
+const isCardio = s => s.kind === 'cardio';
+const cardioSec = c => ((c.pauseAt || Date.now()) - c.start - c.paused) / 1000;
+const MACHINES = ['Vélo', 'Tapis', 'Elliptique', 'Rameur', 'Escalier', 'Marche', 'Autre'];
+// Nom d'une série : « Échauffement 30% », « Débrayage » ou « Série 2 » (numérotées sans compter l'échauffement)
+function setName(se, si) {
+  const st = se.sets[si];
+  if (st.t === 'deb') return 'Débrayage';
+  if (st.t) return 'Échauffement ' + SET_LBL[st.t];
+  return 'Série ' + se.sets.slice(0, si + 1).filter(isWork).length;
+}
 const parseNum = v => { const n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? 0 : Math.max(0, n); };
 
 function lastSets(key) {
@@ -53,13 +106,14 @@ function lastSets(key) {
   }
   return [];
 }
-const summary = sets => sets.length ? sets.map(s => `${kg(s.w)}×${s.r}`).join('  ') : 'Première fois';
+const summary = sets => { sets = sets.filter(isWork); return sets.length ? sets.map(s => `${kg(s.w)}×${s.r}`).join('  ') : 'Première fois'; };
 
 // ---------- Visuels ----------
 function vis(e, anim = false, style = '') {
   if (e.img) return `<div class="vis" style="${style}"><img src="${e.img}" alt=""></div>`;
-  if (e.custom) return `<div class="vis" style="${style}"><div class="ph">🏋️</div></div>`;
-  return `<div class="vis ${anim ? 'anim' : ''}" style="${style}"><img src="img/${e.key}_0.jpg" alt="" loading="lazy"><img class="b" src="img/${e.key}_1.jpg" alt="" loading="lazy"></div>`;
+  const pic = 'pic' in e ? e.pic : e.key;
+  if (e.custom || !pic) return `<div class="vis" style="${style}"><div class="ph">${e.muscle === 'Abdos' ? '🔥' : '🏋️'}</div></div>`;
+  return `<div class="vis ${anim ? 'anim' : ''}" style="${style}"><img src="img/${pic}_0.jpg" alt="" loading="lazy"><img class="b" src="img/${pic}_1.jpg" alt="" loading="lazy"></div>`;
 }
 const title = (t, sub) => `<h1 class="d">${esc(t)}</h1>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}<div class="bar"></div>`;
 const pill = (v, l) => `<div class="pill"><div class="v d">${v}</div><div class="l">${l}</div></div>`;
@@ -91,21 +145,30 @@ function renderOverlay(resetScroll) {
 const VIEWS = {
   home() {
     const weekStart = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); })();
-    const week = S.sessions.filter(s => s.start >= weekStart).length;
+    const thisWeek = S.sessions.filter(s => s.start >= weekStart);
+    const week = thisWeek.filter(s => !isCardio(s)).length;
+    const cardioMin = Math.round(thisWeek.filter(isCardio).reduce((a, s) => a + s.sec, 0) / 60);
     const today = fdate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
     return `${title('Prêt à forger ?', today.charAt(0).toUpperCase() + today.slice(1))}
-      <div class="pills">${pill(week, 'Séances cette semaine')}${pill(S.sessions.length, 'Séances au total')}</div>
+      <div class="pills">${pill(week, 'Séances muscu cette semaine')}${pill(cardioMin, 'Min de cardio cette semaine')}</div>
       ${S.active ? `<div style="margin-top:14px"><button class="btn" data-a="resume">▶ Reprendre : ${esc(S.active.name)}</button></div>` : ''}
+      ${S.cardio ? `<div style="margin-top:14px"><button class="btn" data-a="opencardio">▶ Reprendre le cardio</button></div>` : ''}
       <h2 class="d">Mes programmes <button class="plus" data-a="newprog" aria-label="Nouveau programme">⊕</button></h2>
       ${S.programs.map(p => `<div class="card">
         <div style="display:flex;justify-content:space-between;align-items:baseline">
           <div class="d y" style="font-size:34px">${esc(p.name)}</div>
           <button class="link" data-a="editprog" data-id="${p.id}">Modifier</button>
         </div>
-        <div class="thumbs">${p.items.map(it => { const e = ex(it.key); return `<div class="th">${vis(e)}<div>${esc(e.name)}</div><div class="m">${it.sets}×${it.reps}</div></div>`; }).join('')}</div>
+        <div class="thumbs">${p.items.map(it => { const e = ex(it.key); return `<div class="th">${vis(e)}<div>${esc(e.name)}</div><div class="m">${repsTxt(it)}</div></div>`; }).join('')}</div>
+        ${p.cardio ? `<div class="note" style="margin:-4px 0 10px">+ Cardio LISS 20 à 30 min à la fin</div>` : ''}
         <button class="btn" data-a="start" data-id="${p.id}">⚡ Lancer la séance</button>
       </div>`).join('')}
       <button class="btn ghost" data-a="startfree">+ Séance libre</button>
+      <h2 class="d">Coin cardio</h2>
+      <div class="card">
+        <div class="note" style="margin-bottom:10px">Chrono avec objectif. Le cardio est enregistré dans l'historique.</div>
+        <div style="display:flex;gap:8px">${[20, 30, 40].map(m => `<button class="btn ghost small" data-a="cardio" data-id="${m}">${m} min</button>`).join('')}</div>
+      </div>
       <p class="note" style="margin-top:18px">Version d'essai : vos données restent dans ce navigateur. Pensez à faire une sauvegarde depuis l'onglet Historique.</p>`;
   },
 
@@ -120,19 +183,19 @@ const VIEWS = {
       ${list.length ? '' : `<div class="card empty">Aucune séance enregistrée pour l'instant. Lancez votre première séance depuis l'onglet Séance.</div>`}
       ${list.map(s => `<div class="card"><button class="hrow" data-a="opensession" data-id="${s.id}">
         <div class="date"><div class="dd d">${fdate(s.start, { day: 'numeric' })}</div><div class="mm">${fdate(s.start, { month: 'short' })}</div></div>
-        <div><div class="nm d">${esc(s.name)}</div><div class="info">${dur(s.end - s.start)} · ${sessSets(s)} séries · ${tonnes(sessVolume(s))}</div></div>
+        <div><div class="nm d">${esc(s.name)}</div><div class="info">${isCardio(s) ? `${esc(s.machine)} · ${Math.round(s.sec / 60)} min` : `${dur(s.end - s.start)} · ${sessSets(s)} séries · ${tonnes(sessVolume(s))}`}</div></div>
       </button></div>`).join('')}`;
   },
 
   stats() {
     const counts = {};
-    S.sessions.forEach(s => s.exercises.forEach(e => { if (doneSets(e).length) counts[e.key] = (counts[e.key] || 0) + 1; }));
+    S.sessions.forEach(s => s.exercises.forEach(e => { if (workSets(e).length) counts[e.key] = (counts[e.key] || 0) + 1; }));
     const practiced = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
     if (!practiced.length) return `${title('Progrès')}<div class="card empty">Vos courbes apparaîtront ici après votre première séance enregistrée.</div>`;
     if (!practiced.includes(statsKey)) statsKey = practiced[0];
     const e = ex(statsKey);
     const pts = S.sessions.map(s => {
-      const sets = s.exercises.filter(x => x.key === statsKey).flatMap(doneSets);
+      const sets = s.exercises.filter(x => x.key === statsKey).flatMap(workSets);
       if (!sets.length) return null;
       let v;
       if (metric === 'max') v = Math.max(...sets.map(x => x.w));
@@ -208,7 +271,9 @@ function barChart(pts) {
 }
 
 // ---------- Écrans plein écran ----------
-const REST_CHOICES = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
+const REST_CHOICES = [0, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
+const restTxt = r => r ? clock(r) : '—';
+const keepAwakeToggle = () => `<div class="card toggle"><span>Garder l'écran allumé</span><input type="checkbox" data-in="keepAwake" ${S.keepAwake ? 'checked' : ''} style="width:22px;height:22px;accent-color:#FFD100"></div>`;
 const OVERLAYS = {
   workout() {
     const s = S.active;
@@ -218,20 +283,21 @@ const OVERLAYS = {
       <h1 class="d">${esc(s.name)}</h1>
       <div class="stats-line"><span>⏱ <span id="elapsed">${clock((Date.now() - s.start) / 1000)}</span></span><span>✓ ${n} série${n > 1 ? "s" : ""}</span><span>⚖ ${tonnes(vol)}</span></div>
       <div class="bar"></div>
-      <div class="card toggle"><span>Garder l'écran allumé pendant la séance</span><input type="checkbox" data-in="keepAwake" ${S.keepAwake ? 'checked' : ''} style="width:22px;height:22px;accent-color:#FFD100"></div>
+      ${keepAwakeToggle()}
+      ${s.exercises.some(se => se.sets.some(st => st.t)) ? `<p class="note" style="margin:-4px 0 12px">30% · 50% · 75% = échauffement (le poids se calcule depuis la 1re série). DÉB = débrayage, 10 reps à faible poids.</p>` : ''}
       ${s.exercises.map((se, ei) => {
         const e = ex(se.key);
         return `<div class="card">
           <div class="exhead">
             <button data-a="openex" data-id="${esc(se.key)}" style="flex:0 0 92px">${vis(e, true, 'height:68px')}</button>
-            <div style="min-width:0;flex:1"><div class="name d">${esc(e.name)}</div>${e.muscle ? `<span class="tag">${esc(e.muscle)}</span>` : ''}<div class="prev">Dernière fois : ${esc(summary(se.prev || []))}</div></div>
-            <label class="restbtn">⏱<b>${clock(se.rest)}</b>
-              <select data-in="rest" data-e="${ei}" style="position:absolute;inset:0;opacity:0;width:100%;height:100%">${REST_CHOICES.concat(REST_CHOICES.includes(se.rest) ? [] : [se.rest]).sort((a, b) => a - b).map(r => `<option value="${r}" ${r === se.rest ? 'selected' : ''}>Repos ${clock(r)}</option>`).join('')}</select>
+            <div style="min-width:0;flex:1"><div class="name d">${esc(e.name)}</div>${e.muscle ? `<span class="tag">${esc(e.muscle)}</span>` : ''}${se.note ? `<div class="prev" style="color:#FFD100">${esc(se.note)}</div>` : ''}<div class="prev">Dernière fois : ${esc(summary(se.prev || []))}</div></div>
+            <label class="restbtn">⏱<b>${restTxt(se.rest)}</b>
+              <select data-in="rest" data-e="${ei}" style="position:absolute;inset:0;opacity:0;width:100%;height:100%">${REST_CHOICES.concat(REST_CHOICES.includes(se.rest) ? [] : [se.rest]).sort((a, b) => a - b).map(r => `<option value="${r}" ${r === se.rest ? 'selected' : ''}>${r ? 'Repos ' + clock(r) : 'Sans repos'}</option>`).join('')}</select>
             </label>
           </div>
           <div class="cols"><span>SÉRIE</span><span class="c">KG</span><span class="c">REPS</span><span class="e"></span></div>
-          ${se.sets.map((st, si) => `<div class="set ${st.done ? 'done' : ''}">
-            <div class="n d">${si + 1}</div>
+          ${se.sets.map((st, si) => `<div class="set ${st.done ? 'done' : ''} ${st.t ? 'warm' : ''}">
+            <div class="n d">${st.t ? SET_LBL[st.t] : se.sets.slice(0, si + 1).filter(isWork).length}</div>
             <div class="num"><button data-a="dec" data-e="${ei}" data-s="${si}" data-f="w">−</button><input inputmode="decimal" value="${kg(st.w)}" data-in="w" data-e="${ei}" data-s="${si}"><button data-a="inc" data-e="${ei}" data-s="${si}" data-f="w">+</button></div>
             <div class="num"><button data-a="dec" data-e="${ei}" data-s="${si}" data-f="r">−</button><input inputmode="numeric" value="${st.r}" data-in="r" data-e="${ei}" data-s="${si}"><button data-a="inc" data-e="${ei}" data-s="${si}" data-f="r">+</button></div>
             <button class="ck" data-a="check" data-e="${ei}" data-s="${si}">${st.done ? '✓' : ''}</button>
@@ -250,12 +316,15 @@ const OVERLAYS = {
       ${title('Programme')}
       <input class="field d" value="${esc(p.name)}" data-in="pname" data-id="${p.id}" autocapitalize="characters">
       <h2 class="d">Exercices</h2>
+      <div class="card toggle"><span>Cardio LISS 20 à 30 min à la fin</span><input type="checkbox" data-in="pcardio" ${p.cardio ? 'checked' : ''} style="width:22px;height:22px;accent-color:#FFD100"></div>
       ${p.items.map((it, i) => { const e = ex(it.key); return `<div class="card pitem">
         <div class="top">${vis(e)}<div class="nm">${esc(e.name)}</div>
           <button data-a="pup" data-i="${i}" ${i === 0 ? 'disabled style="opacity:.25"' : ''}>▲</button>
           <button data-a="pdown" data-i="${i}" ${i === p.items.length - 1 ? 'disabled style="opacity:.25"' : ''}>▼</button>
           <button data-a="pdel" data-i="${i}">✕</button></div>
-        ${stepper('Séries', it.sets, i, 'sets')}${stepper('Répétitions', it.reps, i, 'reps')}${stepper('Repos', clock(it.rest), i, 'rest')}
+        <div class="step">Avant les séries <select data-in="pmode" data-i="${i}">${MODES.map(([k, l]) => `<option value="${k}" ${it.mode === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        ${stepper('Séries', it.reps.length, i, 'sets')}${stepper('Répétitions', it.reps.join(' / '), i, 'reps')}${stepper('Repos', restTxt(it.rest), i, 'rest')}
+        <input class="search" style="margin:8px 0 0;background:#2b2b2b;font-size:14px" placeholder="Consigne (facultatif)" value="${esc(it.note)}" data-in="pnote" data-i="${i}">
       </div>`; }).join('')}
       <button class="btn ghost" data-a="paddex">+ Ajouter un exercice</button>
       <button class="danger" data-a="pdelete">Supprimer ce programme</button>`;
@@ -270,7 +339,7 @@ const OVERLAYS = {
 
   exercise(o) {
     const e = ex(o.key);
-    const hist = S.sessions.map(s => ({ t: s.start, sets: s.exercises.filter(x => x.key === o.key).flatMap(doneSets) })).filter(h => h.sets.length).reverse();
+    const hist = S.sessions.map(s => ({ t: s.start, sets: s.exercises.filter(x => x.key === o.key).flatMap(workSets) })).filter(h => h.sets.length).reverse();
     const best = Math.max(0, ...hist.flatMap(h => h.sets.map(s => s.w)));
     return `<div class="topbar"><button data-a="back">‹ Retour</button>${e.custom ? `<button data-a="delcustom" data-id="${esc(e.key)}" style="color:#ff5a4f">Supprimer</button>` : '<span></span>'}</div>
       ${vis(e, true, 'height:250px;border-radius:18px')}
@@ -284,11 +353,32 @@ const OVERLAYS = {
   session(o) {
     const s = S.sessions.find(x => x.id === o.id);
     if (!s) return '';
-    return `<div class="topbar"><button data-a="back">‹ Retour</button><button data-a="delsession" data-id="${s.id}" style="color:#ff5a4f">Supprimer</button></div>
-      ${title(s.name, fdate(s.start, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}
+    const head = `<div class="topbar"><button data-a="back">‹ Retour</button><button data-a="delsession" data-id="${s.id}" style="color:#ff5a4f">Supprimer</button></div>
+      ${title(s.name, fdate(s.start, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}`;
+    if (isCardio(s)) return `${head}<div class="pills">${pill(Math.round(s.sec / 60) + ' min', 'Durée')}${pill(s.target + ' min', 'Objectif')}${pill(esc(s.machine), 'Machine')}</div>
+      <p class="note" style="margin-top:10px">De ${new Date(s.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} à ${new Date(s.end).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.</p>`;
+    return `${head}
       <div class="pills" style="margin-bottom:12px">${pill(dur(s.end - s.start), 'Durée')}${pill(sessSets(s), 'Séries')}${pill(tonnes(sessVolume(s)), 'Volume')}</div>
       ${s.exercises.map(se => { const e = ex(se.key); return `<div class="card"><div class="exhead" style="align-items:center;margin-bottom:8px">${vis(e, false, 'flex:0 0 64px;height:46px')}<div class="d" style="font-size:19px">${esc(e.name)}</div></div>
-        ${doneSets(se).map((st, i) => `<div class="line"><span class="m">Série ${i + 1}</span><b>${kg(st.w)} kg × ${st.r}</b></div>`).join('')}</div>`; }).join('')}`;
+        ${se.sets.map((st, i) => `<div class="line"><span class="m">${setName(se, i)}</span><b>${kg(st.w)} kg × ${st.r}</b></div>`).join('')}</div>`; }).join('')}`;
+  },
+
+  cardio() {
+    const c = S.cardio;
+    if (!c) return '';
+    return `<div class="topbar"><button data-a="minimize">Réduire</button><button class="strong" data-a="cardiofinish">Terminer</button></div>
+      <h1 class="d">Cardio LISS</h1>
+      <div class="sub">Objectif ${c.target} min</div><div class="bar"></div>
+      <div class="card" style="text-align:center;padding:26px 14px">
+        <div class="d y" id="cardio-time" style="font-size:84px;line-height:1">${clock(cardioSec(c))}</div>
+        <div class="track" style="margin-top:16px;height:8px;background:#2b2b2b;border-radius:6px;overflow:hidden"><div id="cardio-bar" style="height:100%;background:#FFD100;width:${Math.min(100, cardioSec(c) / (c.target * 0.6))}%"></div></div>
+        <div class="note" id="cardio-msg" style="margin-top:10px">${c.beeped ? 'Objectif atteint ! Vous pouvez continuer ou terminer.' : c.pauseAt ? 'En pause' : 'Rythme modéré et régulier'}</div>
+      </div>
+      <div class="seg">${[20, 30, 40].map(m => `<button data-a="cardiotarget" data-id="${m}" class="${c.target === m ? 'on' : ''}">${m} min</button>`).join('')}</div>
+      <div class="card"><div class="step">Machine <select data-in="machine">${MACHINES.map(m => `<option ${c.machine === m ? 'selected' : ''}>${m}</option>`).join('')}</select></div></div>
+      ${keepAwakeToggle()}
+      <button class="btn ${c.pauseAt ? '' : 'ghost'}" data-a="cardiopause">${c.pauseAt ? '▶ Reprendre' : '❚❚ Pause'}</button>
+      <button class="danger" data-a="cardiocancel">Annuler sans enregistrer</button>`;
   },
 
   newex() {
@@ -307,24 +397,69 @@ const OVERLAYS = {
 const stepper = (label, val, i, f) => `<div class="step">${label}<div class="ctl"><button data-a="pstep" data-i="${i}" data-f="${f}" data-d="-1">−</button><b>${val}</b><button data-a="pstep" data-i="${i}" data-f="${f}" data-d="1">+</button></div></div>`;
 
 // ---------- Séances ----------
-function makeExercise(key, nSets, reps, rest) {
-  const prev = lastSets(key);
-  const n = Math.max(nSets || prev.length || 3, 1);
-  const sets = Array.from({ length: n }, (_, i) => { const p = prev[i] || prev[prev.length - 1]; return { w: p ? p.w : 0, r: p ? p.r : (reps || 10), done: false }; });
-  return { key, rest: rest || ex(key).rest, sets, prev };
+// Prépare un exercice de séance : séries d'échauffement / débrayage puis séries de travail,
+// avec les poids de la dernière fois.
+function makeExercise(it) {
+  if (typeof it === 'string') it = { key: it, mode: '', reps: [10, 10, 10], rest: ex(it).rest };
+  const prev = lastSets(it.key), prevWork = prev.filter(isWork);
+  let wi = 0;
+  const sets = planOf(it).map(p => {
+    const src = p.t ? prev.find(x => x.t === p.t) : (prevWork[wi] || prevWork[prevWork.length - 1]);
+    if (!p.t) wi++;
+    const st = { w: src ? src.w : 0, r: p.r, done: false };
+    if (p.t) st.t = p.t;
+    return st;
+  });
+  const se = { key: it.key, rest: it.rest ?? ex(it.key).rest, note: it.note || '', sets, prev };
+  fillWarm(se, true);
+  return se;
+}
+// Poids d'échauffement = 30 / 50 / 75 % du poids de la 1re série de travail (arrondi à 0,5 kg).
+function fillWarm(se, onlyEmpty) {
+  const w = (se.sets.find(isWork) || {}).w || 0;
+  se.sets.forEach(st => { const pct = PCT[st.t]; if (pct && !st.done && (!onlyEmpty || !st.w)) st.w = Math.round(w * pct * 2) / 2; });
+}
+function weightChanged(ei, si) {
+  const se = S.active.exercises[ei];
+  if (se.sets.findIndex(isWork) === +si) fillWarm(se, false);
 }
 function startProgram(p) {
-  S.active = { id: uid(), name: p.name, start: Date.now(), exercises: p.items.map(it => makeExercise(it.key, it.sets, it.reps, it.rest)) };
+  S.active = { id: uid(), name: p.name, start: Date.now(), cardio: !!p.cardio, exercises: p.items.map(makeExercise) };
   save(); push({ type: 'workout' });
 }
 function finishWorkout() {
-  const s = S.active;
-  s.exercises.forEach(e => { e.sets = e.sets.filter(x => x.done); delete e.prev; });
+  const s = S.active, wantCardio = s.cardio && !S.cardio;
+  delete s.cardio;
+  s.exercises.forEach(e => { e.sets = e.sets.filter(x => x.done); delete e.prev; delete e.note; });
   s.exercises = s.exercises.filter(e => e.sets.length);
   s.end = Date.now();
   if (s.exercises.length) S.sessions.push(s);
   S.active = null; stopTimer(); save();
   stack.length = 0; renderOverlay(true); go('history');
+  if (wantCardio && confirm('Séance enregistrée. Lancer le cardio LISS maintenant ?')) startCardio(30);
+}
+
+// ---------- Cardio ----------
+function startCardio(target) {
+  unlockAudio();
+  if (!S.cardio) S.cardio = { start: Date.now(), paused: 0, pauseAt: null, target, machine: S.lastMachine || 'Vélo', beeped: false };
+  save(); stack.length = 0; push({ type: 'cardio' });
+}
+function finishCardio() {
+  const c = S.cardio, now = Date.now();
+  if (c.pauseAt) { c.paused += now - c.pauseAt; c.pauseAt = null; }
+  const sec = Math.round(cardioSec(c));
+  S.sessions.push({ id: uid(), kind: 'cardio', name: 'CARDIO LISS', start: c.start, end: now, sec, target: c.target, machine: c.machine, exercises: [] });
+  S.lastMachine = c.machine; S.cardio = null; save();
+  stack.length = 0; renderOverlay(true); go('history');
+}
+function tickCardio() {
+  const c = S.cardio;
+  if (!c) return;
+  const sec = cardioSec(c);
+  if (!c.beeped && sec >= c.target * 60) { c.beeped = true; save(); if (!document.hidden) beep(); if (stack.some(o => o.type === 'cardio')) renderOverlay(); }
+  const t = $('#cardio-time'); if (t) t.textContent = clock(sec);
+  const b = $('#cardio-bar'); if (b) b.style.width = Math.min(100, sec / (c.target * 0.6)) + '%';
 }
 
 // ---------- Chrono de repos ----------
@@ -362,6 +497,7 @@ function addTime(d) {
 function tick() {
   const r = $('#rest'), t = S.timer;
   const el = $('#elapsed'); if (el && S.active) el.textContent = clock((Date.now() - S.active.start) / 1000);
+  tickCardio();
   if (!t) { r.classList.remove('open', 'over'); return; }
   const left = (t.end - Date.now()) / 1000;
   if (left <= 0 && !t.over) {
@@ -380,7 +516,7 @@ setInterval(tick, 250);
 // Écran toujours allumé pendant la séance (remplace l'écran verrouillé de la vraie appli).
 let wakeLock = null;
 async function updateWakeLock() {
-  const want = S.keepAwake && S.active && stack.some(o => o.type === 'workout') && !document.hidden;
+  const want = S.keepAwake && !document.hidden && stack.some(o => (o.type === 'workout' && S.active) || (o.type === 'cardio' && S.cardio));
   try {
     if (want && !wakeLock && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
     else if (!want && wakeLock) { await wakeLock.release(); wakeLock = null; }
@@ -395,7 +531,7 @@ const A = {
   startfree: () => { if (S.active) return push({ type: 'workout' }); S.active = { id: uid(), name: 'SÉANCE LIBRE', start: Date.now(), exercises: [] }; save(); push({ type: 'workout' }); },
   minimize: () => { stack.length = 0; renderOverlay(true); render(); },
   finish: () => {
-    const n = sessSets(S.active);
+    const n = allDone(S.active);
     if (n === 0) { if (confirm('Aucune série validée. Supprimer cette séance ?')) { S.active = null; stopTimer(); save(); stack.length = 0; renderOverlay(true); render(); } return; }
     if (confirm(`Terminer et enregistrer la séance (${n} séries) ?`)) finishWorkout();
   },
@@ -407,18 +543,20 @@ const A = {
       document.activeElement && document.activeElement.blur();
       let name = ex(se.key).name, next = '';
       const nh = se.sets.find(x => !x.done);
-      if (nh) next = `Série ${se.sets.indexOf(nh) + 1} : ${kg(nh.w)} kg × ${nh.r}`;
+      if (nh) next = `${setName(se, se.sets.indexOf(nh))} : ${kg(nh.w)} kg × ${nh.r}`;
       else {
         const ne = S.active.exercises.slice(+d.e + 1).find(e => e.sets.some(x => !x.done));
         if (ne) { const x = ne.sets.find(x => !x.done); name = ex(ne.key).name; next = `Ensuite : ${name} — ${kg(x.w)} kg × ${x.r}`; }
       }
-      if (nh || next) startTimer(se.rest, name, next);
+      // Repos court après un échauffement / débrayage, sinon le repos de l'exercice (couleur de la fiche).
+      const rest = st.t ? Math.min(WARM_REST, se.rest) : se.rest;
+      if ((nh || next) && rest > 0) startTimer(rest, name, next);
     }
     save(); renderOverlay();
   },
-  inc: d => { const st = S.active.exercises[d.e].sets[d.s]; st[d.f] = d.f === 'w' ? Math.round((st.w + 2.5) * 100) / 100 : st.r + 1; save(); renderOverlay(); },
-  dec: d => { const st = S.active.exercises[d.e].sets[d.s]; st[d.f] = Math.max(0, d.f === 'w' ? Math.round((st.w - 2.5) * 100) / 100 : st.r - 1); save(); renderOverlay(); },
-  addset: d => { const se = S.active.exercises[d.e]; const l = se.sets[se.sets.length - 1]; se.sets.push({ w: l ? l.w : 0, r: l ? l.r : 10, done: false }); save(); renderOverlay(); },
+  inc: d => { const st = S.active.exercises[d.e].sets[d.s]; st[d.f] = d.f === 'w' ? Math.round((st.w + 2.5) * 100) / 100 : st.r + 1; if (d.f === 'w') weightChanged(d.e, d.s); save(); renderOverlay(); },
+  dec: d => { const st = S.active.exercises[d.e].sets[d.s]; st[d.f] = Math.max(0, d.f === 'w' ? Math.round((st.w - 2.5) * 100) / 100 : st.r - 1); if (d.f === 'w') weightChanged(d.e, d.s); save(); renderOverlay(); },
+  addset: d => { const se = S.active.exercises[d.e]; const l = se.sets.filter(isWork).pop(); se.sets.push({ w: l ? l.w : 0, r: l ? l.r : 10, done: false }); save(); renderOverlay(); },
   delset: d => { const se = S.active.exercises[d.e]; se.sets.pop(); save(); renderOverlay(); },
   delex: d => { if (confirm("Retirer cet exercice de la séance ?")) { S.active.exercises.splice(d.e, 1); save(); renderOverlay(); } },
   addex: () => { libSearch = ''; libMuscle = null; push({ type: 'picker', target: 'workout' }); },
@@ -432,9 +570,9 @@ const A = {
   pdel: d => { curProg().items.splice(d.i, 1); save(); renderOverlay(); },
   pstep: d => {
     const it = curProg().items[d.i], s = +d.d;
-    if (d.f === 'sets') it.sets = Math.min(10, Math.max(1, it.sets + s));
-    if (d.f === 'reps') it.reps = Math.min(50, Math.max(1, it.reps + s));
-    if (d.f === 'rest') it.rest = Math.min(600, Math.max(15, it.rest + 15 * s));
+    if (d.f === 'sets') { if (s > 0 && it.reps.length < 10) it.reps.push(it.reps[it.reps.length - 1]); if (s < 0 && it.reps.length > 1) it.reps.pop(); }
+    if (d.f === 'reps') it.reps = it.reps.map(r => Math.min(50, Math.max(1, r + s)));
+    if (d.f === 'rest') it.rest = Math.min(600, Math.max(0, it.rest + 15 * s));
     save(); renderOverlay();
   },
   paddex: () => { libSearch = ''; libMuscle = null; push({ type: 'picker', target: 'editor' }); },
@@ -443,8 +581,8 @@ const A = {
   pick: d => {
     const target = stack[stack.length - 1].target;
     stack.pop();
-    if (target === 'workout') S.active.exercises.push(makeExercise(d.id, 0, 10, ex(d.id).rest));
-    else curProg().items.push({ key: d.id, sets: 3, reps: 10, rest: ex(d.id).rest });
+    if (target === 'workout') S.active.exercises.push(makeExercise(d.id));
+    else curProg().items.push({ key: d.id, mode: '', reps: [10, 10, 10], rest: ex(d.id).rest, note: '' });
     save(); renderOverlay(true);
     const o = $('#overlay'); o.scrollTop = o.scrollHeight;
   },
@@ -463,10 +601,27 @@ const A = {
   delsession: d => { if (confirm('Supprimer définitivement cette séance ?')) { S.sessions = S.sessions.filter(s => s.id !== d.id); save(); pop(); } },
   metric: d => { metric = d.id; render(); },
 
+  cardio: d => startCardio(+d.id),
+  opencardio: () => push({ type: 'cardio' }),
+  cardiotarget: d => { S.cardio.target = +d.id; S.cardio.beeped = cardioSec(S.cardio) >= S.cardio.target * 60; save(); renderOverlay(); },
+  cardiopause: () => {
+    const c = S.cardio;
+    if (c.pauseAt) { c.paused += Date.now() - c.pauseAt; c.pauseAt = null; } else c.pauseAt = Date.now();
+    save(); renderOverlay();
+  },
+  cardiofinish: () => {
+    const min = Math.round(cardioSec(S.cardio) / 60);
+    if (confirm(`Terminer et enregistrer le cardio (${min} min) ?`)) finishCardio();
+  },
+  cardiocancel: () => { if (confirm('Annuler ce cardio sans l\'enregistrer ?')) { S.cardio = null; save(); stack.length = 0; renderOverlay(true); render(); } },
+
   backup: () => share(new Blob([JSON.stringify(S)], { type: 'application/json' }), `forge-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`),
   csv: () => {
-    const rows = ['date;seance;exercice;serie;poids_kg;reps'];
-    S.sessions.forEach(s => s.exercises.forEach(e => doneSets(e).forEach((x, i) => rows.push([new Date(s.start).toLocaleString('fr-FR'), s.name, ex(e.key).name.replace(/;/g, ','), i + 1, kg(x.w), x.r].join(';')))));
+    const rows = ['date;seance;exercice;serie;poids_kg;reps;duree_min'];
+    S.sessions.forEach(s => {
+      if (isCardio(s)) return rows.push([new Date(s.start).toLocaleString('fr-FR'), s.name, 'Cardio ' + s.machine, '', '', '', Math.round(s.sec / 60)].join(';'));
+      s.exercises.forEach(e => doneSets(e).forEach((x, i) => rows.push([new Date(s.start).toLocaleString('fr-FR'), s.name, ex(e.key).name.replace(/;/g, ','), setName(e, i), kg(x.w), x.r, ''].join(';'))));
+    });
     share(new Blob(['﻿' + rows.join('\n')], { type: 'text/csv' }), 'forge-historique.csv');
   },
   restore: () => {
@@ -475,7 +630,7 @@ const A = {
       try {
         const d = JSON.parse(await i.files[0].text());
         if (!d.programs || !d.sessions) throw 0;
-        if (confirm(`Restaurer cette sauvegarde (${d.sessions.length} séances) ? Les données actuelles seront remplacées.`)) { S = Object.assign(seed(), d); save(); render(); }
+        if (confirm(`Restaurer cette sauvegarde (${d.sessions.length} séances) ? Les données actuelles seront remplacées.`)) { S = hydrate(d); save(); render(); }
       } catch (e) { alert("Ce fichier n'est pas une sauvegarde FORGE."); }
     };
     i.click();
@@ -522,6 +677,7 @@ document.addEventListener('input', ev => {
     stack.length ? renderOverlay() : render();
     const n = document.querySelector('[data-in="libSearch"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
   } else if (k === 'pname') { const p = S.programs.find(x => x.id === el.dataset.id); p.name = el.value.toUpperCase(); save(); }
+  else if (k === 'pnote') { curProg().items[el.dataset.i].note = el.value; save(); }
 });
 document.addEventListener('change', ev => {
   const el = ev.target, k = el.dataset.in;
@@ -531,7 +687,11 @@ document.addEventListener('change', ev => {
     const st = S.active.exercises[el.dataset.e].sets[el.dataset.s];
     st[k] = k === 'w' ? parseNum(el.value) : Math.round(parseNum(el.value));
     save(); el.value = k === 'w' ? kg(st.w) : st.r;
+    if (k === 'w') { const se = S.active.exercises[el.dataset.e]; if (se.sets.findIndex(isWork) === +el.dataset.s && se.sets.some(x => x.t && PCT[x.t])) { weightChanged(el.dataset.e, el.dataset.s); save(); renderOverlay(); } }
   }
+  if (k === 'pmode') { curProg().items[el.dataset.i].mode = el.value; save(); }
+  if (k === 'pcardio') { curProg().cardio = el.checked; save(); }
+  if (k === 'machine') { S.cardio.machine = el.value; save(); }
   if (k === 'rest') { S.active.exercises[el.dataset.e].rest = +el.value; save(); renderOverlay(); }
   if (k === 'keepAwake') { S.keepAwake = el.checked; save(); updateWakeLock(); }
   if (k === 'statsKey') { statsKey = el.value; render(); }
@@ -541,5 +701,7 @@ document.addEventListener('focusin', ev => { if (ev.target.matches('.num input')
 // ---------- Démarrage ----------
 render();
 if (S.active) push({ type: 'workout' });
+else if (S.cardio) push({ type: 'cardio' });
+save(); // enregistre tout de suite l'ajout du programme PPL
 tick();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
