@@ -11,7 +11,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // ---------- Données ----------
 // Un exercice de programme : { key, mode, reps: [répétitions de chaque série de travail], rest, note }
 // mode 'warm' = échauffement (10 reps à 30 %, 10 à 50 %, 3 à 75 %) ; 'deb' = débrayage (1 série de 10 à faible poids).
-const PLAN_VERSION = 'ppl4-phase1';
+const PLAN_VERSION = 'ppl4-phase1-b';
 const WARM = [['w30', 10], ['w50', 10], ['w75', 3]];
 const PCT = { w30: 0.3, w50: 0.5, w75: 0.75 };
 const SET_LBL = { w30: '30%', w50: '50%', w75: '75%', deb: 'DÉB' };
@@ -40,13 +40,13 @@ function enzoPrograms() {
   const P = (name, cardio, items) => ({ id: uid(), name, cardio, items });
   return [
     P('PUSH 1', true, [I('eb_dc_decline', 'warm', [20, 15, 10], G), I('eb_incline_cp', 'deb', [15, 15], B), I('eb_ecartes_poulie', 'deb', [15, 15, 15], B),
-      I('Side_Lateral_Raise', 'deb', [15, 15, 15, 15], B, 'Haltères, debout'), I('eb_ext_verticale', '', [12, 12, 12], B), I('eb_ext_horizontale', 'deb', [15, 15, 15], B)]),
+      I('Side_Lateral_Raise', 'deb', [15, 15, 15, 15], B, 'Haltères, debout'), I('eb_ext_verticale', '', [12, 12, 12], B), I('eb_ext_horizontale', 'deb', [15, 15, 15], B), ...ABS()]),
     P('PULL 1', true, [I('eb_sdt_pronation', 'warm', [20, 15, 10], G), I('eb_tirage_pronation', 'deb', [15, 15, 15], B), I('eb_rowing_uni', 'deb', [12, 12], B),
       I('eb_peckdeck_inv', 'deb', [12, 12, 12], B), I('eb_curl_ez', 'deb', [12, 12, 12], B), I('eb_curl_concentre', 'deb', [12, 12, 12], B), ...ABS()]),
     P('LEGS 1', false, [I('Leg_Extensions', 'warm', [20, 15, 10], G), I('Thigh_Adductor', 'deb', [15, 15, 15], B), I('Hack_Squat', 'warm', [20, 15, 10], V),
       I('Seated_Leg_Curl', 'deb', [15, 15, 15], B), I('Seated_Calf_Raise', '', [12, 12, 12, 12], B, 'Les 4 séries au même poids')]),
     P('PUSH 2', true, [I('eb_incline_cp', 'warm', [20, 15, 10], G), I('eb_cp_convergent', 'deb', [15, 15, 15], B), I('eb_dev_nuque', 'warm', [15, 15], B),
-      I('eb_ext_horizontale', 'deb', [12, 12, 12], B), I('eb_ext_verticale', 'deb', [15, 15, 15], B)]),
+      I('eb_ext_horizontale', 'deb', [12, 12, 12], B), I('eb_ext_verticale', 'deb', [15, 15, 15], B), ...ABS()]),
     P('PULL 2', true, [I('eb_tirage_pronation', 'warm', [20, 15, 10], G), I('eb_tirage_triangle', 'deb', [15, 15, 15], B),
       I('eb_rowing_uni', 'deb', [12, 12], B, 'Ou rowing bûcheron avec les sangles'), I('eb_peckdeck_inv', 'deb', [12, 12, 12], B), I('eb_curl_ez', 'deb', [12, 12, 12], B),
       I('eb_curl_concentre', 'deb', [12, 12, 12], B, '12 reps sur un bras, puis l\'autre'), ...ABS()]),
@@ -62,7 +62,9 @@ function hydrate(d) {
   const hadPlan = d.planVersion === PLAN_VERSION;
   const s = Object.assign(seed(), d, { planVersion: PLAN_VERSION });
   s.programs.forEach(p => { p.items = p.items.map(normItem); });
-  if (!hadPlan) s.programs = enzoPrograms().concat(s.programs.filter(p => !['PUSH', 'PULL', 'JAMBES'].includes(p.name)));
+  // Nouvelle version du programme : remplace les anciennes séances PPL (et les exemples), garde les programmes perso.
+  const old = ['PUSH', 'PULL', 'JAMBES', 'PUSH 1', 'PULL 1', 'LEGS 1', 'PUSH 2', 'PULL 2', 'LEGS 2'];
+  if (!hadPlan) s.programs = enzoPrograms().concat(s.programs.filter(p => !old.includes(p.name)));
   return s;
 }
 function load() {
