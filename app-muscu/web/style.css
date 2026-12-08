@@ -124,3 +124,6 @@ select[data-in="statsKey"] { position:absolute; inset:0; opacity:0; width:100%; 
 .toggle { display:flex; justify-content:space-between; align-items:center; font-size: 14px; color: var(--muted); }
 .note { font-size: 12px; color: var(--muted); line-height: 1.4; }
 .danger { color: #ff5a4f; font-weight: 700; padding: 12px 0; width: 100%; }
+/* Séries d'échauffement / débrayage */
+.set.warm .n { font-size: 13px; color: var(--muted); }
+.set.warm { opacity: .85; }

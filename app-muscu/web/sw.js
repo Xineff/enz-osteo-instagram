@@ -1,5 +1,5 @@
 // Cache hors-ligne : l'appli marche même sans réseau à la salle.
-const CACHE = 'forge-v1';
+const CACHE = 'forge-v2';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'style.css', 'app.js', 'catalog.js', 'fonts/barlow-800.woff2', 'fonts/barlow-900.woff2'])));
   self.skipWaiting();

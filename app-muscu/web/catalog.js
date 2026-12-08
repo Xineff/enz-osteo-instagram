@@ -400,3 +400,25 @@ const CATALOG = [
 "rest": 45
 }
 ];
+
+// Exercices du programme d'Enzo (PPL 4 jours, phase 1). « pic » = illustration la plus proche (null = pas d'image).
+[
+  ['eb_dc_decline', 'Développé couché haltères légèrement décliné', 'Pectoraux', 'Haltères', 120, 'Dumbbell_Bench_Press'],
+  ['eb_incline_cp', 'Incline chest press', 'Pectoraux', 'Machine', 90, 'Leverage_Chest_Press'],
+  ['eb_ecartes_poulie', 'Écartés poulies bras tendus (ou pec deck bras tendus)', 'Pectoraux', 'Poulie', 90, 'Cable_Crossover'],
+  ['eb_cp_convergent', 'Chest press convergent prise neutre (ou chest press)', 'Pectoraux', 'Machine', 90, 'Machine_Bench_Press'],
+  ['eb_ext_verticale', 'Extension verticale barre EZ poulie haute, pronation, face machine', 'Triceps', 'Poulie', 90, 'Triceps_Pushdown'],
+  ['eb_ext_horizontale', 'Extension horizontale poulie haute, poignée en V', 'Triceps', 'Poulie', 90, 'Triceps_Pushdown'],
+  ['eb_sdt_pronation', 'Soulevé de terre pronation (sangles de tirage)', 'Dos', 'Barre', 120, 'Barbell_Deadlift'],
+  ['eb_tirage_pronation', 'Tirage buste prise pronation', 'Dos', 'Machine', 90, 'Bent_Over_Barbell_Row'],
+  ['eb_tirage_triangle', 'Tirage horizontal poignée triangle (sangles)', 'Dos', 'Poulie', 90, 'Seated_Cable_Rows'],
+  ['eb_rowing_uni', 'Rowing machine unilatéral (ou rowing bûcheron)', 'Dos', 'Machine', 90, 'One-Arm_Dumbbell_Row'],
+  ['eb_dev_nuque', 'Développé nuque haltères assis', 'Épaules', 'Haltères', 90, 'Dumbbell_Shoulder_Press'],
+  ['eb_peckdeck_inv', 'Peck deck inversé (arrière d\'épaule)', 'Épaules', 'Machine', 90, 'Reverse_Flyes'],
+  ['eb_curl_ez', 'Curl barre EZ', 'Biceps', 'Barre', 90, 'Barbell_Curl'],
+  ['eb_curl_concentre', 'Curl concentré', 'Biceps', 'Haltères', 90, 'Dumbbell_Bicep_Curl'],
+  ['eb_presse_inclinee', 'Presse inclinée, pieds au milieu du plateau', 'Jambes', 'Machine', 90, 'Leg_Press'],
+  ['eb_essuie_glace', 'Essuie-glace au sol', 'Abdos', 'Poids du corps', 0, null],
+  ['eb_montee_bassin', 'Montée de bassin', 'Abdos', 'Poids du corps', 0, null],
+  ['eb_crunch_lateral', 'Crunch latéral', 'Abdos', 'Poids du corps', 0, null],
+].forEach(([key, name, muscle, equipment, rest, pic]) => CATALOG.push({ key, name, muscle, equipment, rest, pic }));
