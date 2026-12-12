@@ -127,3 +127,9 @@ select[data-in="statsKey"] { position:absolute; inset:0; opacity:0; width:100%; 
 /* Séries d'échauffement / débrayage */
 .set.warm .n { font-size: 13px; color: var(--muted); }
 .set.warm { opacity: .85; }
+/* Notes */
+textarea.memo { display:block; width:100%; margin-top:10px; background:#2b2b2b; color:#fff; border:0; border-radius:10px; padding:10px; font: inherit; font-size:16px; resize:vertical; }
+textarea.memo::placeholder { color: var(--muted); }
+.notes .nt { padding: 6px 0; border-bottom: 1px solid #2b2b2b; font-size: 14px; line-height: 1.4; }
+.notes .nt:last-child { border-bottom: 0; }
+.notes .nt b { display:block; color: var(--y); font-size: 13px; margin-bottom: 2px; }
