@@ -108,6 +108,13 @@ function lastSets(key) {
   }
   return [];
 }
+function lastMemo(key) {
+  for (let i = S.sessions.length - 1; i >= 0; i--) {
+    const e = S.sessions[i].exercises.find(x => x.key === key && x.memo);
+    if (e) return e.memo;
+  }
+  return '';
+}
 const summary = sets => { sets = sets.filter(isWork); return sets.length ? sets.map(s => `${kg(s.w)}×${s.r}`).join('  ') : 'Première fois'; };
 
 // ---------- Visuels ----------
@@ -305,6 +312,8 @@ const OVERLAYS = {
             <button class="ck" data-a="check" data-e="${ei}" data-s="${si}">${st.done ? '✓' : ''}</button>
           </div>`).join('')}
           <div style="display:flex;gap:8px"><button class="addset" data-a="addset" data-e="${ei}">+ Ajouter une série</button>${se.sets.length ? `<button class="addset" style="width:auto;padding:10px 14px" data-a="delset" data-e="${ei}">− Série</button>` : ''}</div>
+          ${se.lastMemo ? `<div class="prev" style="margin-top:10px">📝 Dernière note : ${esc(se.lastMemo)}</div>` : ''}
+          <textarea class="memo" rows="2" data-in="memo" data-e="${ei}" placeholder="Note sur cet exercice (sensations, réglage machine…)">${esc(se.memo || '')}</textarea>
           <button class="link" style="margin-top:10px;font-size:12px" data-a="delex" data-e="${ei}">Retirer l'exercice</button>
         </div>`;
       }).join('')}
@@ -341,14 +350,14 @@ const OVERLAYS = {
 
   exercise(o) {
     const e = ex(o.key);
-    const hist = S.sessions.map(s => ({ t: s.start, sets: s.exercises.filter(x => x.key === o.key).flatMap(workSets) })).filter(h => h.sets.length).reverse();
+    const hist = S.sessions.map(s => { const xs = s.exercises.filter(x => x.key === o.key); return { t: s.start, sets: xs.flatMap(workSets), memo: xs.map(x => x.memo).filter(Boolean).join(' · ') }; }).filter(h => h.sets.length || h.memo).reverse();
     const best = Math.max(0, ...hist.flatMap(h => h.sets.map(s => s.w)));
     return `<div class="topbar"><button data-a="back">‹ Retour</button>${e.custom ? `<button data-a="delcustom" data-id="${esc(e.key)}" style="color:#ff5a4f">Supprimer</button>` : '<span></span>'}</div>
       ${vis(e, true, 'height:250px;border-radius:18px')}
       <h1 class="d" style="font-size:36px;margin-top:16px">${esc(e.name)}</h1>
       <div style="margin:8px 0 14px">${e.muscle ? `<span class="tag">${esc(e.muscle)}</span>` : ''} <span class="m" style="font-size:13px;font-weight:600">${esc(e.equipment)}</span></div>
       <div class="pills">${pill(hist.length ? kg(best) + ' kg' : '—', 'Record')}${pill(hist.length, 'Séances')}</div>
-      ${hist.length ? `<h2 class="d">Historique</h2>` + hist.slice(0, 15).map(h => `<div class="card"><b style="font-size:14px">${fdate(h.t, { day: 'numeric', month: 'short', year: 'numeric' })}</b><div class="m" style="font-size:14px;margin-top:4px">${summary(h.sets)}</div></div>`).join('') : ''}
+      ${hist.length ? `<h2 class="d">Historique</h2>` + hist.slice(0, 15).map(h => `<div class="card"><b style="font-size:14px">${fdate(h.t, { day: 'numeric', month: 'short', year: 'numeric' })}</b><div class="m" style="font-size:14px;margin-top:4px">${summary(h.sets)}</div>${h.memo ? `<div class="prev" style="margin-top:4px">📝 ${esc(h.memo)}</div>` : ''}</div>`).join('') : ''}
       ${e.custom ? '' : `<p class="note">Illustrations : Free Exercise DB (domaine public).</p>`}`;
   },
 
@@ -361,8 +370,14 @@ const OVERLAYS = {
       <p class="note" style="margin-top:10px">De ${new Date(s.start).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} à ${new Date(s.end).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.</p>`;
     return `${head}
       <div class="pills" style="margin-bottom:12px">${pill(dur(s.end - s.start), 'Durée')}${pill(sessSets(s), 'Séries')}${pill(tonnes(sessVolume(s)), 'Volume')}</div>
+      <h2 class="d">Notes de la séance</h2>
+      <div class="card notes">${s.exercises.some(se => se.memo)
+        ? s.exercises.filter(se => se.memo).map(se => `<div class="nt"><b>${esc(ex(se.key).name)}</b><div>${esc(se.memo)}</div></div>`).join('')
+        : '<div class="note">Aucune note pour cette séance.</div>'}</div>
+      <h2 class="d">Détail</h2>
       ${s.exercises.map(se => { const e = ex(se.key); return `<div class="card"><div class="exhead" style="align-items:center;margin-bottom:8px">${vis(e, false, 'flex:0 0 64px;height:46px')}<div class="d" style="font-size:19px">${esc(e.name)}</div></div>
-        ${se.sets.map((st, i) => `<div class="line"><span class="m">${setName(se, i)}</span><b>${kg(st.w)} kg × ${st.r}</b></div>`).join('')}</div>`; }).join('')}`;
+        ${se.sets.map((st, i) => `<div class="line"><span class="m">${setName(se, i)}</span><b>${kg(st.w)} kg × ${st.r}</b></div>`).join('')}
+        ${se.memo ? `<div class="prev" style="margin-top:6px">📝 ${esc(se.memo)}</div>` : ''}</div>`; }).join('')}`;
   },
 
   cardio() {
@@ -412,7 +427,7 @@ function makeExercise(it) {
     if (p.t) st.t = p.t;
     return st;
   });
-  const se = { key: it.key, rest: it.rest ?? ex(it.key).rest, note: it.note || '', sets, prev };
+  const se = { key: it.key, rest: it.rest ?? ex(it.key).rest, note: it.note || '', sets, prev, lastMemo: lastMemo(it.key) };
   fillWarm(se, true);
   return se;
 }
@@ -432,12 +447,14 @@ function startProgram(p) {
 function finishWorkout() {
   const s = S.active, wantCardio = s.cardio && !S.cardio;
   delete s.cardio;
-  s.exercises.forEach(e => { e.sets = e.sets.filter(x => x.done); delete e.prev; delete e.note; });
-  s.exercises = s.exercises.filter(e => e.sets.length);
+  s.exercises.forEach(e => { e.sets = e.sets.filter(x => x.done); delete e.prev; delete e.note; delete e.lastMemo; e.memo = (e.memo || '').trim(); if (!e.memo) delete e.memo; });
+  s.exercises = s.exercises.filter(e => e.sets.length || e.memo);
   s.end = Date.now();
-  if (s.exercises.length) S.sessions.push(s);
+  const saved = s.exercises.length > 0;
+  if (saved) S.sessions.push(s);
   S.active = null; stopTimer(); save();
   stack.length = 0; renderOverlay(true); go('history');
+  if (saved) push({ type: 'session', id: s.id }); // récap de la séance
   if (wantCardio && confirm('Séance enregistrée. Lancer le cardio LISS maintenant ?')) startCardio(30);
 }
 
@@ -619,10 +636,10 @@ const A = {
 
   backup: () => share(new Blob([JSON.stringify(S)], { type: 'application/json' }), `forge-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`),
   csv: () => {
-    const rows = ['date;seance;exercice;serie;poids_kg;reps;duree_min'];
+    const rows = ['date;seance;exercice;serie;poids_kg;reps;duree_min;note'];
     S.sessions.forEach(s => {
       if (isCardio(s)) return rows.push([new Date(s.start).toLocaleString('fr-FR'), s.name, 'Cardio ' + s.machine, '', '', '', Math.round(s.sec / 60)].join(';'));
-      s.exercises.forEach(e => doneSets(e).forEach((x, i) => rows.push([new Date(s.start).toLocaleString('fr-FR'), s.name, ex(e.key).name.replace(/;/g, ','), setName(e, i), kg(x.w), x.r, ''].join(';'))));
+      s.exercises.forEach(e => doneSets(e).forEach((x, i) => rows.push([new Date(s.start).toLocaleString('fr-FR'), s.name, ex(e.key).name.replace(/;/g, ','), setName(e, i), kg(x.w), x.r, '', i === 0 && e.memo ? e.memo.replace(/[;\n]/g, ' ') : ''].join(';'))));
     });
     share(new Blob(['﻿' + rows.join('\n')], { type: 'text/csv' }), 'forge-historique.csv');
   },
@@ -680,6 +697,7 @@ document.addEventListener('input', ev => {
     const n = document.querySelector('[data-in="libSearch"]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); }
   } else if (k === 'pname') { const p = S.programs.find(x => x.id === el.dataset.id); p.name = el.value.toUpperCase(); save(); }
   else if (k === 'pnote') { curProg().items[el.dataset.i].note = el.value; save(); }
+  else if (k === 'memo') { S.active.exercises[el.dataset.e].memo = el.value; save(); }
 });
 document.addEventListener('change', ev => {
   const el = ev.target, k = el.dataset.in;
