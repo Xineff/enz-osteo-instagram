@@ -1,0 +1,9 @@
+# Fichiers générés par le vérificateur du widget
+*.svg
+.rounds.json
+kept/
+index.html
+preview.json
+start.js
+answer.txt
+replies.json

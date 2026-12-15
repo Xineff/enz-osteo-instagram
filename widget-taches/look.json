@@ -1,0 +1,15 @@
+{
+  "level": 2,
+  "use": "office",
+  "core": "today's to-dos suggested by AI for an osteopath's Instagram and practice, count left, Done on each row, new ideas button",
+  "asked": "a tasks widget boosted by AI, something cool, personal",
+  "theme": false,
+  "build": "tasks",
+  "things": ["appointment card", "olive branch", "treatment table", "weekly planner tile", "Instagram post grid", "practice door plate"],
+  "ideas": [
+    {"name": "Olive leaf checks", "body": "each task row led by an olive leaf mark that fills deep olive when done, cream ground", "holds": "leaf fill = done, header count = tasks left", "detail": "no branch drawing, no texture", "own": true, "ground": "#F6F3EA #3F4A2B #7A8B4F #DCE3C8 dark #1B2016", "type": "rounded", "rows": "leaf mark, task title 2 lines, small tag (Insta, Blog, Cabinet), Done", "fit": 4, "calm": false},
+    {"name": "Day planner tile", "body": "a big day tile on the left (weekday + date, olive) beside the list; Tue and Fri tile says Post", "holds": "tile = today and its theme, list = tasks", "detail": "no grid of the week", "own": true, "ground": "#FFFFFF #2F3A22 #6B7B3A dark #161A12", "type": "default", "rows": "title + tag line, ring check", "fit": 3, "calm": false},
+    {"name": "Olive field", "body": "full deep olive ground, cream ink, a progress band of done tasks at top", "holds": "band = share done, rows = tasks", "detail": "no gradient glow", "own": true, "ground": "#3F4A2B #F3EFE2 #A9B97A dark #20261A", "type": "rounded", "rows": "check, title, tag in pale olive", "fit": 4, "calm": false},
+    {"name": "Plain card", "body": "white card, black ink, gray tags, olive check and count", "holds": "count = tasks left", "detail": "no motif", "own": false, "ground": "#FFFFFF #1C1C1E #6B7B3A dark #1C1C1E", "type": "default", "rows": "check, title, gray tag", "fit": 4, "calm": true}
+  ]
+}
