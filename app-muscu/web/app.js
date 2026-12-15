@@ -197,10 +197,13 @@ const VIEWS = {
   },
 
   stats() {
+    const seg = `<div class="seg">${[['all', "Vue d'ensemble"], ['ex', 'Par exercice']].map(([k, l]) => `<button data-a="statsview" data-id="${k}" class="${statsView === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    if (!S.sessions.length) return `${title('Progrès')}<div class="card empty">Vos courbes apparaîtront ici après votre première séance enregistrée.</div>`;
+    if (statsView === 'all') return `${title('Progrès')}${seg}${overview()}`;
     const counts = {};
     S.sessions.forEach(s => s.exercises.forEach(e => { if (workSets(e).length) counts[e.key] = (counts[e.key] || 0) + 1; }));
     const practiced = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
-    if (!practiced.length) return `${title('Progrès')}<div class="card empty">Vos courbes apparaîtront ici après votre première séance enregistrée.</div>`;
+    if (!practiced.length) return `${title('Progrès')}${seg}<div class="card empty">Aucune série de musculation enregistrée pour l'instant.</div>`;
     if (!practiced.includes(statsKey)) statsKey = practiced[0];
     const e = ex(statsKey);
     const pts = S.sessions.map(s => {
@@ -208,24 +211,18 @@ const VIEWS = {
       if (!sets.length) return null;
       let v;
       if (metric === 'max') v = Math.max(...sets.map(x => x.w));
-      else if (metric === '1rm') v = Math.max(...sets.map(x => x.r <= 1 ? x.w : x.w * (1 + x.r / 30)));
+      else if (metric === '1rm') v = e1rm(sets);
       else v = sets.reduce((a, x) => a + x.w * x.r, 0);
       return { t: s.start, v };
     }).filter(Boolean);
     const first = pts[0].v, last = pts[pts.length - 1].v, best = Math.max(...pts.map(p => p.v));
     const evo = first > 0 ? Math.round((last - first) / first * 100) : 0;
-    // volume par semaine (12 dernières)
-    const weeks = {};
-    S.sessions.forEach(s => { const d = new Date(s.start); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); weeks[d.getTime()] = (weeks[d.getTime()] || 0) + sessVolume(s); });
-    const wk = Object.keys(weeks).map(Number).sort((a, b) => a - b).slice(-12).map(t => ({ t, v: weeks[t] / 1000 }));
-    return `${title('Progrès')}
+    return `${title('Progrès')}${seg}
       <div class="card" style="position:relative"><div class="selex">${vis(e)}<div style="flex:1"><div class="d" style="font-size:22px">${esc(e.name)}</div><div class="y" style="font-size:12px">Changer d'exercice ▾</div></div></div>
         <select data-in="statsKey">${practiced.map(k => `<option value="${k}" ${k === statsKey ? 'selected' : ''}>${esc(ex(k).name)}</option>`).join('')}</select></div>
       <div class="seg">${[['max', 'Charge max'], ['1rm', '1RM estimé'], ['vol', 'Volume']].map(([k, l]) => `<button data-a="metric" data-id="${k}" class="${metric === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <div class="card">${lineChart(pts)}</div>
+      <div class="card">${lineChart(pts, { fmt: v => kg(Math.round(v * 10) / 10) + ' kg' })}</div>
       <div class="pills">${pill(kg(Math.round(best)), 'Meilleur (kg)')}${pill(kg(Math.round(last)), 'Dernier (kg)')}${pill((evo >= 0 ? '+' : '') + evo + ' %', 'Évolution')}</div>
-      <h2 class="d">Volume par semaine</h2>
-      <div class="card">${barChart(wk)}</div>
       <p class="note">1RM estimé : charge maximale théorique sur une répétition (formule d'Epley), calculée à partir de vos séries.</p>`;
   },
 
@@ -237,7 +234,7 @@ const VIEWS = {
       <button class="btn ghost" style="margin-top:16px" data-a="newex">+ Créer un exercice</button>`;
   },
 };
-let statsKey = null, metric = 'max', libMuscle = null, libSearch = '';
+let statsKey = null, metric = 'max', libMuscle = null, libSearch = '', statsView = 'all', trendMuscle = null;
 
 function libraryBody(list, action) {
   return `<input class="search" type="search" placeholder="Rechercher" value="${esc(libSearch)}" data-in="libSearch">
@@ -246,37 +243,99 @@ function libraryBody(list, action) {
 }
 
 // ---------- Graphiques SVG ----------
-function lineChart(pts) {
+// Chaque graphique : une seule série (jaune), une zone tactile par point/barre, et une légende
+// sous le graphique qui affiche la valeur touchée.
+const fnum = (v, d = 0) => v.toFixed(d).replace('.', ',');
+const chartWrap = (svg, hint) => `<div class="chart">${svg}<div class="cap">${hint || 'Touchez la courbe pour voir les valeurs'}</div></div>`;
+const hitCols = (pts, x0, w, H, tip) => pts.map((p, i) => `<rect class="hit" data-a="pt" data-id="${esc(tip(p))}" x="${x0 + i * w}" y="0" width="${w}" height="${H}" fill="transparent"/>`).join('');
+const dlabel = t => fdate(t, { day: 'numeric', month: 'short' });
+
+// pts = [{t, v}] ; o.fmt = texte d'une valeur ; o.ref = ligne de référence (ex. 100) ; o.dec = décimales de l'axe
+function lineChart(pts, o = {}) {
+  const fmt = o.fmt || (v => fnum(v));
   const W = 340, H = 210, L = 34, R = 10, T = 12, B = 24;
-  const vs = pts.map(p => p.v);
+  const vs = pts.map(p => p.v).concat(o.ref != null ? [o.ref] : []);
   let lo = Math.min(...vs), hi = Math.max(...vs);
   if (hi === lo) { lo = Math.max(0, lo - 5); hi = hi + 5; }
   const pad = (hi - lo) * 0.12; lo = Math.max(0, lo - pad); hi += pad;
-  const x = i => pts.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (pts.length - 1);
+  const n = pts.length, step = (W - L - R) / Math.max(1, n - 1);
+  const x = i => n === 1 ? (L + W - R) / 2 : L + i * step;
   const y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   let grid = '';
-  for (let k = 0; k <= 3; k++) { const v = lo + (hi - lo) * k / 3; grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2b2b"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${Math.round(v)}</text>`; }
+  for (let k = 0; k <= 3; k++) { const v = lo + (hi - lo) * k / 3; grid += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2b2b"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end">${fnum(v, o.dec || 0)}</text>`; }
+  if (o.ref != null) grid += `<line x1="${L}" x2="${W - R}" y1="${y(o.ref)}" y2="${y(o.ref)}" stroke="#777" stroke-dasharray="4 4"/>`;
   const line = pts.map((p, i) => `${x(i)},${y(p.v)}`).join(' ');
-  const area = `${x(0)},${H - B} ${line} ${x(pts.length - 1)},${H - B}`;
-  const lbl = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i)
-    .map(i => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${fdate(pts[i].t, { day: 'numeric', month: 'short' })}</text>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%">
+  const area = `${x(0)},${H - B} ${line} ${x(n - 1)},${H - B}`;
+  const lbl = [0, Math.floor((n - 1) / 2), n - 1].filter((v, i, a) => a.indexOf(v) === i)
+    .map(i => `<text x="${x(i)}" y="${H - 6}" text-anchor="${n > 1 && i === n - 1 ? 'end' : n > 1 && i === 0 ? 'start' : 'middle'}">${dlabel(pts[i].t)}</text>`).join('');
+  const hw = n === 1 ? W - L - R : step;
+  return chartWrap(`<svg viewBox="0 0 ${W} ${H}" width="100%">
     <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD100" stop-opacity=".35"/><stop offset="1" stop-color="#FFD100" stop-opacity="0"/></linearGradient></defs>
-    ${grid}<polygon points="${area}" fill="url(#g)"/><polyline points="${line}" fill="none" stroke="#FFD100" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-    ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#FFD100"/>`).join('')}${lbl}</svg>`;
+    ${grid}<polygon points="${area}" fill="url(#g)"/><polyline points="${line}" fill="none" stroke="#FFD100" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="4" fill="#FFD100" stroke="#1c1c1c" stroke-width="2"/>`).join('')}${lbl}
+    ${hitCols(pts, n === 1 ? L : L - step / 2, hw, H, p => `${dlabel(p.t)} : ${fmt(p.v)}`)}</svg>`);
 }
-function barChart(pts) {
+// pts = [{t, v}] par semaine ; o.unit = unité affichée en haut ; o.fmt = texte d'une valeur
+function barChart(pts, o = {}) {
   if (!pts.length) return '';
-  const W = 340, H = 170, L = 30, R = 6, T = 10, B = 22;
-  const hi = Math.max(...pts.map(p => p.v)) * 1.15 || 1;
+  const fmt = o.fmt || (v => fnum(v));
+  const W = 340, H = 170, L = 30, R = 6, T = 14, B = 22;
+  let hi = Math.max(...pts.map(p => p.v)) * 1.15 || 1;
+  if (o.int) hi = Math.max(2, Math.ceil(hi / 2) * 2); // graduations entières (ex. nombre de séances)
   const bw = (W - L - R) / pts.length;
   const y = v => T + (H - T - B) * (1 - v / hi);
   let g = '';
-  for (let k = 0; k <= 2; k++) { const v = hi * k / 2; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2b2b"/><text x="${L - 5}" y="${y(v) + 3}" text-anchor="end">${v.toFixed(1).replace('.', ',')}</text>`; }
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}
-    ${pts.map((p, i) => `<rect x="${L + i * bw + bw * 0.18}" y="${y(p.v)}" width="${bw * 0.64}" height="${H - B - y(p.v)}" rx="3" fill="#FFD100"/>`).join('')}
-    ${pts.map((p, i) => (i % Math.ceil(pts.length / 4) === 0) ? `<text x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${fdate(p.t, { day: 'numeric', month: 'short' })}</text>` : '').join('')}
-    <text x="${L}" y="8">tonnes</text></svg>`;
+  for (let k = 0; k <= 2; k++) { const v = hi * k / 2; g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2b2b"/><text x="${L - 5}" y="${y(v) + 3}" text-anchor="end">${fnum(v, hi < 10 && !o.int ? 1 : 0)}</text>`; }
+  return chartWrap(`<svg viewBox="0 0 ${W} ${H}" width="100%">${g}
+    ${pts.map((p, i) => p.v > 0 ? `<rect x="${L + i * bw + bw * 0.18}" y="${y(p.v)}" width="${bw * 0.64}" height="${H - B - y(p.v)}" rx="3" fill="#FFD100"/>` : '').join('')}
+    ${pts.map((p, i) => (i % Math.ceil(pts.length / 4) === 0) ? `<text x="${L + i * bw + bw / 2}" y="${H - 6}" text-anchor="middle">${dlabel(p.t)}</text>` : '').join('')}
+    ${o.unit ? `<text x="${L}" y="9">${o.unit}</text>` : ''}
+    ${hitCols(pts, L, bw, H, p => `Semaine du ${dlabel(p.t)} : ${fmt(p.v)}`)}</svg>`, 'Touchez une barre pour voir la valeur');
+}
+
+// ---------- Tendances générales ----------
+const weekOf = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
+function lastWeeks(n) { const w0 = weekOf(Date.now()), out = []; for (let i = n - 1; i >= 0; i--) { const d = new Date(w0); d.setDate(d.getDate() - 7 * i); out.push(d.getTime()); } return out; }
+const e1rm = sets => Math.max(0, ...sets.map(x => x.r <= 1 ? x.w : x.w * (1 + x.r / 30)));
+// Indice de force : pour chaque exercice, 1RM estimé de la séance ÷ 1RM de sa 1re séance (× 100),
+// puis moyenne de la semaine. 100 = niveau de départ.
+function forceIndex() {
+  const base = {}, byWeek = {};
+  [...S.sessions].sort((a, b) => a.start - b.start).forEach(s => s.exercises.forEach(e => {
+    const v = e1rm(workSets(e)); if (!v) return;
+    if (!base[e.key]) base[e.key] = v;
+    const w = weekOf(s.start); (byWeek[w] = byWeek[w] || []).push(v / base[e.key] * 100);
+  }));
+  return Object.keys(byWeek).map(Number).sort((a, b) => a - b).map(t => ({ t, v: byWeek[t].reduce((a, b) => a + b, 0) / byWeek[t].length }));
+}
+function overview() {
+  const weeks = lastWeeks(12), muscu = S.sessions.filter(s => !isCardio(s));
+  const per = f => weeks.map(t => ({ t, v: S.sessions.filter(s => weekOf(s.start) === t).reduce((a, s) => a + f(s), 0) }));
+  const volOf = s => s.exercises.filter(e => !trendMuscle || ex(e.key).muscle === trendMuscle).reduce((a, e) => a + workSets(e).reduce((b, x) => b + x.w * x.r, 0), 0);
+  const vol = per(s => isCardio(s) ? 0 : volOf(s) / 1000);
+  const count = per(s => isCardio(s) ? 0 : 1);
+  const cardio = per(s => isCardio(s) ? s.sec / 60 : 0);
+  const force = forceIndex().slice(-12);
+  const muscles = MUSCLES.filter(m => muscu.some(s => s.exercises.some(e => ex(e.key).muscle === m && workSets(e).length)));
+  // 4 dernières semaines contre les 4 d'avant
+  const sum = (a, i, j) => a.slice(i, j).reduce((x, p) => x + p.v, 0);
+  const cmp = a => { const now = sum(a, 8, 12), before = sum(a, 4, 8); return { now, d: before > 0 ? Math.round((now - before) / before * 100) : null }; };
+  const tile = (c, l, f) => `<div class="pill"><div class="v d">${f(c.now)}</div><div class="l">${l}</div><div class="dl">${c.d == null ? '&nbsp;' : (c.d >= 0 ? '▲ +' : '▼ ') + c.d + ' %'}</div></div>`;
+  const lastF = force.length ? force[force.length - 1].v : null;
+  return `<div class="pills">${tile(cmp(count), 'Séances · 4 sem.', v => v)}${tile(cmp(per(s => isCardio(s) ? 0 : sessVolume(s) / 1000)), 'Tonnes · 4 sem.', v => fnum(v, 1))}${tile(cmp(cardio), 'Min cardio · 4 sem.', v => Math.round(v))}</div>
+    <p class="note" style="margin:6px 0 0">Flèche : comparaison avec les 4 semaines d'avant.</p>
+    <h2 class="d">Indice de force</h2>
+    ${force.length ? `<div class="card">${lineChart(force, { ref: 100, fmt: v => `${fnum(v)} (${v >= 100 ? '+' : ''}${fnum(v - 100)} %)` })}</div>
+      <p class="note">100 = votre niveau à la première séance de chaque exercice. ${lastF != null ? `Dernière semaine : <b class="y">${lastF >= 100 ? '+' : ''}${fnum(lastF - 100)} %</b>.` : ''} Calculé sur le 1RM estimé de tous vos exercices.</p>`
+      : `<div class="card empty">Apparaît après votre première séance.</div>`}
+    <h2 class="d">Volume par semaine</h2>
+    <div class="chips"><button class="chip ${!trendMuscle ? 'on' : ''}" data-a="tmuscle" data-id="">Tout</button>${muscles.map(m => `<button class="chip ${trendMuscle === m ? 'on' : ''}" data-a="tmuscle" data-id="${m}">${m}</button>`).join('')}</div>
+    <div class="card">${barChart(vol, { unit: 'tonnes', fmt: v => fnum(v, 2) + ' t' })}</div>
+    <h2 class="d">Séances par semaine</h2>
+    <div class="card">${barChart(count, { int: true, unit: 'séances', fmt: v => v + ' séance' + (v > 1 ? 's' : '') })}</div>
+    <h2 class="d">Cardio par semaine</h2>
+    <div class="card">${barChart(cardio, { unit: 'minutes', fmt: v => Math.round(v) + ' min' })}</div>
+    <p class="note">Le volume compte les séries de travail (poids × répétitions), sans échauffement ni débrayage.</p>`;
 }
 
 // ---------- Écrans plein écran ----------
@@ -525,10 +584,12 @@ function tick() {
   }
   if (t.over && Date.now() - (t.overAt || 0) > 6000) { S.timer = null; save(); r.classList.remove('open', 'over'); return; }
   const pct = Math.max(0, Math.min(100, 100 * (t.end - Date.now()) / (t.end - t.start)));
-  r.classList.add('open'); r.classList.toggle('over', t.over);
+  r.classList.add('open'); r.classList.toggle('over', t.over); r.classList.toggle('mini', !!t.mini);
+  // Version réduite : petite pastille qui reste affichée pendant qu'on navigue dans l'appli.
+  if (t.mini) { r.innerHTML = `<button class="pastille" data-a="texpand"><span class="lbl">${t.over ? 'GO !' : 'Repos'}</span><b class="d">${t.over ? '0:00' : clock(left)}</b><span class="ring" style="--p:${pct}"></span></button>`; return; }
   r.innerHTML = `<div class="row"><div><div class="lbl d">${t.over ? 'Repos terminé' : 'Repos'}</div><div class="nx">${esc(t.next)}</div></div><div class="t d">${t.over ? 'GO !' : clock(left)}</div></div>
     <div class="track"><div style="width:${pct}%"></div></div>
-    <div class="btns"><button data-a="tminus">−15 s</button><button data-a="tplus">+15 s</button><button data-a="tskip">${t.over ? 'OK' : 'Passer'}</button></div>`;
+    <div class="btns"><button data-a="tmini" aria-label="Réduire le chrono">⌄ Réduire</button><button data-a="tminus">−15 s</button><button data-a="tplus">+15 s</button><button data-a="tskip">${t.over ? 'OK' : 'Passer'}</button></div>`;
 }
 setInterval(tick, 250);
 
@@ -619,6 +680,11 @@ const A = {
   opensession: d => push({ type: 'session', id: d.id }),
   delsession: d => { if (confirm('Supprimer définitivement cette séance ?')) { S.sessions = S.sessions.filter(s => s.id !== d.id); save(); pop(); } },
   metric: d => { metric = d.id; render(); },
+  statsview: d => { statsView = d.id; render(); },
+  tmuscle: d => { trendMuscle = d.id || null; render(); },
+  pt: (d, b) => { const c = b.closest('.chart'); c.querySelectorAll('.hit.sel').forEach(r => r.classList.remove('sel')); b.classList.add('sel'); c.querySelector('.cap').textContent = d.id; },
+  tmini: () => { if (S.timer) { S.timer.mini = true; save(); tick(); } },
+  texpand: () => { if (S.timer) { S.timer.mini = false; save(); tick(); } },
 
   cardio: d => startCardio(+d.id),
   opencardio: () => push({ type: 'cardio' }),
@@ -685,7 +751,7 @@ document.addEventListener('click', ev => {
   const t = ev.target.closest('[data-tab]');
   if (t) { if (stack.length) { stack.length = 0; renderOverlay(true); } return go(t.dataset.tab); }
   const b = ev.target.closest('[data-a]');
-  if (b && A[b.dataset.a]) { ev.preventDefault(); A[b.dataset.a](b.dataset); }
+  if (b && A[b.dataset.a]) { ev.preventDefault(); A[b.dataset.a](b.dataset, b); }
 });
 document.addEventListener('input', ev => {
   const el = ev.target, k = el.dataset.in;
